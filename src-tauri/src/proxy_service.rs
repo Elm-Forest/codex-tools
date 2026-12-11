@@ -10012,6 +10012,7 @@ mod tests {
         assert_eq!(
             models,
             vec![
+                "gpt-6.3-astra",
                 "gpt-6.2-sol",
                 "gpt-6.2-astra",
                 "gpt-6-astra",
@@ -11217,7 +11218,7 @@ mod tests {
 
         assert_eq!(
             super::upstream_codex_client_identity(&headers, true),
-            ("0.169.0", "codex_cli_rs/0.169.0")
+            ("0.177.1", "codex_cli_rs/0.177.1")
         );
         assert_eq!(
             super::upstream_codex_client_identity(&headers, false),
@@ -11225,6 +11226,9 @@ mod tests {
         );
         assert!(super::payload_uses_responses_lite(
             &json!({ "model": "gpt-5.6-terra" })
+        ));
+        assert!(super::payload_uses_responses_lite(
+            &json!({ "model": "gpt-6.3-astra" })
         ));
         assert!(!super::payload_uses_responses_lite(
             &json!({ "model": "gpt-5.5" })
