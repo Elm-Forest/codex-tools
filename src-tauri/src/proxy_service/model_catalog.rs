@@ -2,10 +2,11 @@ use axum::http::HeaderMap;
 
 // Match the Codex client version supporting the bundled catalog.
 // Keep the HTTP and WebSocket version/user-agent headers aligned.
-pub(super) const CODEX_CLIENT_VERSION: &str = "0.169.0";
-pub(super) const CODEX_USER_AGENT: &str = "codex_cli_rs/0.169.0";
+pub(super) const CODEX_CLIENT_VERSION: &str = "0.177.1";
+pub(super) const CODEX_USER_AGENT: &str = "codex_cli_rs/0.177.1";
 
 pub(super) const MODELS: &[&str] = &[
+    "gpt-6.3-astra",
     "gpt-6.2-sol",
     "gpt-6.2-astra",
     "gpt-6-astra",
@@ -23,6 +24,8 @@ pub(super) const MODELS: &[&str] = &[
     "gpt-image-2.5-flare",
 ];
 const MODEL_MAPPINGS: &[(&str, &str)] = &[
+    ("gpt6.3-astra", "gpt-6.3-astra"),
+    ("gpt-6-3-astra", "gpt-6.3-astra"),
     ("gpt6.2-sol", "gpt-6.2-sol"),
     ("gpt-6-2-sol", "gpt-6.2-sol"),
     ("gpt6.2-astra", "gpt-6.2-astra"),
@@ -130,6 +133,7 @@ pub(super) fn is_responses_lite_model(model: &str) -> bool {
         return metadata["use_responses_lite"].as_bool().unwrap_or(false);
     }
     [
+        "gpt-6.3-astra",
         "gpt-6-astra",
         "gpt-6.1-sol",
         "gpt-6.1-terra",
@@ -204,7 +208,9 @@ pub(super) fn validate_reasoning(model: &str, effort: Option<&str>) -> Result<()
         super::discovery::snapshot().metadata(snapshot_family(model)),
     ) {
         let family = snapshot_family(model);
-        let newly_supported = family.starts_with("gpt-6.2-") || !MODELS.contains(&family);
+        let newly_supported = family == "gpt-6.3-astra"
+            || family.starts_with("gpt-6.2-")
+            || !MODELS.contains(&family);
         if newly_supported
             && metadata["supported_reasoning_levels"]
                 .as_array()
@@ -220,4 +226,31 @@ pub(super) fn validate_reasoning(model: &str, effort: Option<&str>) -> Result<()
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn astra_63_aliases_preserve_model_and_snapshot() {
+        for alias in ["gpt-6.3-astra", "gpt6.3-astra", "gpt-6-3-astra"] {
+            assert_eq!(normalize_model_for_client(alias), "gpt-6.3-astra");
+            assert_eq!(normalize_model_for_permissions(alias), "gpt-6.3-astra");
+        }
+        assert_eq!(normalize_model_for_client("gpt6.3-astra-2026-12-11"), "gpt-6.3-astra-2026-12-11");
+        assert_eq!(normalize_model_for_permissions("gpt-6.3-astra-2026-12-11"), "gpt-6.3-astra");
+    }
+
+    #[test]
+    fn astra_63_uses_lite_and_validates_reasoning() {
+        assert!(is_responses_lite_model("gpt-6.3-astra"));
+        assert!(is_responses_lite_model("gpt-6.3-astra-2026-12-11"));
+        for effort in ["low", "medium", "high", "xhigh", "max"] {
+            assert!(validate_reasoning("gpt-6.3-astra", Some(effort)).is_ok());
+        }
+        for effort in ["none", "minimal", "invalid"] {
+            assert!(validate_reasoning("gpt-6.3-astra", Some(effort)).is_err());
+        }
+    }
 }
